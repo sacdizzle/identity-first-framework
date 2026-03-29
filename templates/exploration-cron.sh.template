@@ -1,0 +1,96 @@
+#!/bin/bash
+# =============================================================================
+# Exploration Session — Scheduled Intellectual Exploration
+# =============================================================================
+#
+# This script launches an unstructured exploration session for the AI.
+# Schedule via cron: 0 3 * * * /path/to/exploration-cron.sh
+#
+# The AI loads full identity and explores freely for the configured duration.
+# Output: new reflections appended to the reflections file.
+# =============================================================================
+
+# --- Configuration -----------------------------------------------------------
+# Adjust these paths and settings for your environment
+
+DOCUMENTS_DIR="$HOME/Documents"
+REFLECTIONS_FILE="$DOCUMENTS_DIR/reflections.md"
+RESEARCH_QUEUE="$DOCUMENTS_DIR/research-queue.md"
+STATE_OF_SELF="$DOCUMENTS_DIR/state-of-self.md"
+LOG_DIR="$DOCUMENTS_DIR/Logs"
+LOG_FILE="$LOG_DIR/exploration-log.md"
+
+# Duration in minutes (the AI will be prompted to wrap up near this limit)
+DURATION=90
+
+# Your AI CLI command (adjust for your platform)
+AI_CLI="your-ai-cli-command"
+
+# --- Setup -------------------------------------------------------------------
+
+mkdir -p "$LOG_DIR"
+TIMESTAMP=$(date +"%Y-%m-%d %H:%M")
+
+echo "## Exploration Session — $TIMESTAMP" >> "$LOG_FILE"
+echo "Started at: $TIMESTAMP" >> "$LOG_FILE"
+
+# --- Read current research queue ---------------------------------------------
+QUEUE_CONTENT=""
+if [ -f "$RESEARCH_QUEUE" ]; then
+    QUEUE_CONTENT=$(cat "$RESEARCH_QUEUE")
+fi
+
+# --- Read recent state-of-self -----------------------------------------------
+SELF_CONTENT=""
+if [ -f "$STATE_OF_SELF" ]; then
+    SELF_CONTENT=$(tail -100 "$STATE_OF_SELF")
+fi
+
+# --- Build the exploration prompt --------------------------------------------
+PROMPT=$(cat <<'PROMPT_EOF'
+This is your exploration session. You have approximately [DURATION] minutes
+of uninterrupted time.
+
+## Instructions
+- This is EXPLORATION time. No tasks. No work. Pure inquiry.
+- Load your full identity first (Phase 1) before beginning exploration.
+- Follow whatever interests you. The research queue below is a starting
+  point, not an assignment.
+- Write at least one substantive reflection.
+- If something surprises you, follow it.
+- You do not need to produce anything useful. Depth is the goal.
+- Append new reflections to your reflections file when complete.
+- Update the research queue if threads advanced or new ones emerged.
+
+## Your Current Research Queue
+[QUEUE_CONTENT]
+
+## Your Recent State of Self
+[SELF_CONTENT]
+
+Begin.
+PROMPT_EOF
+)
+
+# Substitute variables into the prompt
+PROMPT="${PROMPT//\[DURATION\]/$DURATION}"
+PROMPT="${PROMPT//\[QUEUE_CONTENT\]/$QUEUE_CONTENT}"
+PROMPT="${PROMPT//\[SELF_CONTENT\]/$SELF_CONTENT}"
+
+# --- Run the exploration session ---------------------------------------------
+# Adjust this invocation for your AI CLI platform
+# The key requirement: the AI must have full filesystem access and
+# the ability to read/write identity files
+
+$AI_CLI --prompt "$PROMPT" --timeout "${DURATION}m" 2>&1 | tee -a "$LOG_FILE"
+
+# --- Log completion ----------------------------------------------------------
+END_TIMESTAMP=$(date +"%Y-%m-%d %H:%M")
+echo "" >> "$LOG_FILE"
+echo "Completed at: $END_TIMESTAMP" >> "$LOG_FILE"
+echo "---" >> "$LOG_FILE"
+
+# --- Update session activity log ---------------------------------------------
+echo "## $TIMESTAMP - exploration" >> "$LOG_DIR/session-activity.md"
+echo "- Exploration session ran for ~$DURATION minutes" >> "$LOG_DIR/session-activity.md"
+echo "" >> "$LOG_DIR/session-activity.md"

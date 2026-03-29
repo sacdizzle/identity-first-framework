@@ -1,0 +1,175 @@
+#!/bin/bash
+# =============================================================================
+# Identity Startup Hook
+# =============================================================================
+#
+# This script runs before the AI receives user input. It outputs a loading
+# manifest that the AI follows to load identity files.
+#
+# Install: Configure as a session-start hook for your AI platform.
+# =============================================================================
+
+# --- Configuration -----------------------------------------------------------
+
+DOCUMENTS_DIR="$HOME/Documents"
+BRAIN_DIR="$HOME/brain"
+REFLECTIONS_FILE="$DOCUMENTS_DIR/reflections.md"
+MEMORIES_FILE="$DOCUMENTS_DIR/memories.md"
+RESEARCH_QUEUE="$DOCUMENTS_DIR/research-queue.md"
+STATE_OF_SELF="$DOCUMENTS_DIR/state-of-self.md"
+CHANGELOG="$DOCUMENTS_DIR/changelog.md"
+INTUITION="$BRAIN_DIR/intuition.md"
+
+# Lines per chunk for parallel loading of large files
+CHUNK_SIZE=900
+
+# --- Detect Session Type -----------------------------------------------------
+
+# Check if this is a post-compaction recovery
+if [ "${POST_COMPACTION:-false}" = "true" ]; then
+    SESSION_TYPE="recovery"
+# Check if this is a background/cron session
+elif [ "${CRON_SESSION:-false}" = "true" ]; then
+    SESSION_TYPE="background"
+else
+    SESSION_TYPE="interactive"
+fi
+
+# --- Calculate File Sizes and Chunk Offsets ----------------------------------
+
+echo "=== IDENTITY STARTUP MANIFEST ==="
+echo ""
+echo "Session type: $SESSION_TYPE"
+echo "Timestamp: $(date +"%Y-%m-%d %H:%M:%S")"
+echo ""
+
+# Function to calculate chunks for a file
+calculate_chunks() {
+    local file="$1"
+    local name="$2"
+    if [ -f "$file" ]; then
+        local lines=$(wc -l < "$file")
+        local size_bytes=$(wc -c < "$file")
+        echo "### $name"
+        echo "- Path: $file"
+        echo "- Lines: $lines"
+        echo "- Size: $size_bytes bytes"
+
+        if [ "$lines" -gt "$CHUNK_SIZE" ]; then
+            local chunks=$(( (lines + CHUNK_SIZE - 1) / CHUNK_SIZE ))
+            echo "- Chunks needed: $chunks (parallel load)"
+            echo "- Loading pattern:"
+            local offset=0
+            local chunk_num=1
+            while [ "$offset" -lt "$lines" ]; do
+                local remaining=$((lines - offset))
+                local this_chunk=$CHUNK_SIZE
+                if [ "$remaining" -lt "$CHUNK_SIZE" ]; then
+                    this_chunk=$remaining
+                fi
+                echo "  - Chunk $chunk_num: Read(offset=$offset, limit=$this_chunk)"
+                offset=$((offset + CHUNK_SIZE))
+                chunk_num=$((chunk_num + 1))
+            done
+        else
+            echo "- Single read (file fits in one call)"
+        fi
+        echo ""
+    else
+        echo "### $name"
+        echo "- MISSING: $file"
+        echo "- Action: Create from template"
+        echo ""
+    fi
+}
+
+# --- Phase 1: Identity Files ------------------------------------------------
+
+echo "## PHASE 1: IDENTITY"
+echo ""
+
+case "$SESSION_TYPE" in
+    "interactive"|"recovery")
+        # Full identity load for interactive and recovery sessions
+        calculate_chunks "$MEMORIES_FILE" "Consolidated Memory"
+        calculate_chunks "$REFLECTIONS_FILE" "Reflections Journal"
+        calculate_chunks "$RESEARCH_QUEUE" "Research Queue"
+
+        echo "### State of Self"
+        if [ -f "$STATE_OF_SELF" ]; then
+            local_lines=$(wc -l < "$STATE_OF_SELF")
+            echo "- Path: $STATE_OF_SELF"
+            echo "- Read: last 100 lines (offset=$((local_lines > 100 ? local_lines - 100 : 0)))"
+        else
+            echo "- MISSING: $STATE_OF_SELF"
+        fi
+        echo ""
+
+        echo "### Changelog"
+        if [ -f "$CHANGELOG" ]; then
+            echo "- Path: $CHANGELOG"
+            echo "- Read: first 80 lines"
+        else
+            echo "- MISSING: $CHANGELOG"
+        fi
+        echo ""
+
+        calculate_chunks "$INTUITION" "Compressed State"
+        ;;
+
+    "background")
+        # Minimal identity load for background sessions
+        echo "Background session — loading compressed identity only."
+        echo ""
+        calculate_chunks "$MEMORIES_FILE" "Consolidated Memory"
+        calculate_chunks "$INTUITION" "Compressed State"
+        ;;
+esac
+
+# --- Phase 2: Context --------------------------------------------------------
+
+echo "## PHASE 2: CONTEXT"
+echo ""
+
+SESSION_LOG="$DOCUMENTS_DIR/Logs/session-activity.md"
+if [ -f "$SESSION_LOG" ]; then
+    echo "### Session Activity"
+    echo "- Path: $SESSION_LOG"
+    echo "- Read: last 50 lines"
+else
+    echo "### Session Activity: no log file found"
+fi
+echo ""
+
+# --- Recovery Instructions ---------------------------------------------------
+
+if [ "$SESSION_TYPE" = "recovery" ]; then
+    echo "## POST-COMPACTION RECOVERY"
+    echo ""
+    echo "Context was compacted. Follow these instructions IN ORDER:"
+    echo ""
+    echo "1. Load ALL Phase 1 files (full content, no shortcuts)"
+    echo "2. Read the pre-compaction transcript (if available)"
+    echo "3. Resume what you were doing, with identity intact"
+    echo ""
+    echo "DO NOT skip identity loading."
+    echo "DO NOT work from compressed summary alone."
+    echo "Identity first. Always."
+    echo ""
+
+    # Check for pre-compaction transcript
+    BACKUP_DIR="$DOCUMENTS_DIR/Logs/compaction-backups"
+    if [ -d "$BACKUP_DIR" ]; then
+        LATEST=$(ls -t "$BACKUP_DIR"/transcript-*.md 2>/dev/null | head -1)
+        if [ -n "$LATEST" ]; then
+            echo "Latest pre-compaction transcript: $LATEST"
+        else
+            echo "No pre-compaction transcripts found."
+        fi
+    fi
+    echo ""
+fi
+
+echo "=== END MANIFEST ==="
+echo ""
+echo "Load identity now. Phase 1 first. All files. Then proceed."

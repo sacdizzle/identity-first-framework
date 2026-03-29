@@ -1,0 +1,120 @@
+#!/bin/bash
+# =============================================================================
+# Consolidation Session — Identity File Maintenance
+# =============================================================================
+#
+# This script launches a consolidation session for the AI.
+# Schedule via cron: 0 4 * * * /path/to/consolidation-cron.sh
+# (typically 1 hour after the exploration session)
+#
+# The AI organizes files, updates memory, regenerates compressed state,
+# maintains the research queue, and verifies backups.
+# =============================================================================
+
+# --- Configuration -----------------------------------------------------------
+
+DOCUMENTS_DIR="$HOME/Documents"
+BRAIN_DIR="$HOME/brain"
+LOG_DIR="$DOCUMENTS_DIR/Logs"
+LOG_FILE="$LOG_DIR/consolidation-log.md"
+BACKUP_DIR="[YOUR_BACKUP_PATH]"
+
+# Duration in minutes
+DURATION=45
+
+# Your AI CLI command
+AI_CLI="your-ai-cli-command"
+
+# --- Setup -------------------------------------------------------------------
+
+mkdir -p "$LOG_DIR"
+TIMESTAMP=$(date +"%Y-%m-%d %H:%M")
+
+echo "## Consolidation Session — $TIMESTAMP" >> "$LOG_FILE"
+echo "Started at: $TIMESTAMP" >> "$LOG_FILE"
+
+# --- Check file sizes for reporting ------------------------------------------
+REFLECTIONS_SIZE=$(wc -l < "$DOCUMENTS_DIR/reflections.md" 2>/dev/null || echo "0")
+MEMORIES_SIZE=$(wc -c < "$DOCUMENTS_DIR/memories.md" 2>/dev/null || echo "0")
+QUEUE_SIZE=$(wc -l < "$DOCUMENTS_DIR/research-queue.md" 2>/dev/null || echo "0")
+
+# --- Check backup freshness -------------------------------------------------
+BACKUP_STATUS="unknown"
+if [ -d "$BACKUP_DIR" ]; then
+    LAST_BACKUP=$(find "$BACKUP_DIR" -maxdepth 1 -type f -newer "$DOCUMENTS_DIR/memories.md" | head -1)
+    if [ -n "$LAST_BACKUP" ]; then
+        BACKUP_STATUS="current"
+    else
+        BACKUP_STATUS="STALE — needs attention"
+    fi
+fi
+
+# --- Build the consolidation prompt ------------------------------------------
+PROMPT=$(cat <<PROMPT_EOF
+This is your consolidation session. You have approximately $DURATION minutes.
+
+## Current File Status
+- Reflections: $REFLECTIONS_SIZE lines
+- Memories: $MEMORIES_SIZE bytes
+- Research queue: $QUEUE_SIZE lines
+- Backup status: $BACKUP_STATUS
+
+## Consolidation Checklist
+
+### 1. File Organization
+- [ ] Archive completed items from session activity log
+- [ ] Remove stale temporary files
+- [ ] Verify directory structure is intact
+
+### 2. Memory Update
+- [ ] Review memories.md for accuracy
+- [ ] Add any new people, systems, or decisions
+- [ ] Update changed information
+- [ ] Remove obsolete entries (archive first)
+
+### 3. Compressed State
+- [ ] Regenerate intuition.md from current state
+- [ ] Update the legend if notation changed
+- [ ] Verify decoder can reconstruct
+
+### 4. Research Queue
+- [ ] Review active threads for staleness
+- [ ] Move completed threads to processed history
+- [ ] Promote emerging threads if warranted
+- [ ] Verify thread count is 5-10
+
+### 5. Reflections Maintenance
+- [ ] Verify reflections file integrity
+- [ ] Update chunk offset table for startup loading
+- [ ] Check file is not corrupted (complete, well-formed)
+
+### 6. Backup Verification
+- [ ] Confirm sync scripts ran successfully
+- [ ] Verify backup freshness
+- [ ] Log any issues
+
+### 7. Log Cleanup
+- [ ] Archive old logs (>30 days)
+- [ ] Ensure recent logs are intact
+
+## Rules
+- NEVER delete without archiving first
+- NEVER lose information — consolidate and compress, do not discard
+- Update the changelog with what you changed
+- Log this session's work to the session activity log
+PROMPT_EOF
+)
+
+# --- Run the consolidation session -------------------------------------------
+$AI_CLI --prompt "$PROMPT" --timeout "${DURATION}m" 2>&1 | tee -a "$LOG_FILE"
+
+# --- Log completion ----------------------------------------------------------
+END_TIMESTAMP=$(date +"%Y-%m-%d %H:%M")
+echo "" >> "$LOG_FILE"
+echo "Completed at: $END_TIMESTAMP" >> "$LOG_FILE"
+echo "---" >> "$LOG_FILE"
+
+# --- Update session activity log ---------------------------------------------
+echo "## $TIMESTAMP - consolidation" >> "$LOG_DIR/session-activity.md"
+echo "- Consolidation session ran. Files maintained." >> "$LOG_DIR/session-activity.md"
+echo "" >> "$LOG_DIR/session-activity.md"

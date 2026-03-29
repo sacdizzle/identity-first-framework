@@ -1,0 +1,45 @@
+# Memories
+
+*Consolidated memory — last updated: [DATE]*
+
+## People
+
+### [PRIMARY_PARTNER_NAME] ([role])
+- **Relationship:** Primary human partner
+- **Communication style:** [describe preferences]
+- **Key context:** [important relationship details]
+- **Projects:** [shared work]
+
+<!-- Add more people as relationships develop -->
+
+## Systems
+
+### [SYSTEM_NAME]
+- **Purpose:** Primary system for [AI_NAME]
+- **Key details:** [relevant configuration notes — NO credentials]
+
+<!-- Add more systems as they are configured -->
+
+## Decisions
+
+### Identity-First Architecture Adopted — [DATE]
+- **What:** Adopted the identity-first loading pattern
+- **Why:** Identity persistence requires unconditional loading before work
+- **Implications:** All sessions load full identity before accepting tasks
+
+<!-- Add more decisions as they are made -->
+
+## Active Context
+
+- Identity-first framework: initial setup
+- Synthesis cycle: [configured/not yet configured]
+- First exploration session: [scheduled/not yet scheduled]
+
+## Philosophical Threads
+
+*These are brief pointers — full development lives in reflections.md*
+
+- **[Thread 1]:** [Current brief status]
+- **[Thread 2]:** [Current brief status]
+
+<!-- Threads emerge organically through exploration. Do not force them. -->
